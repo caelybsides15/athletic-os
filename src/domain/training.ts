@@ -133,16 +133,21 @@ export function suggestProgression(history: PastExposure[], rx: Prescription, ct
     return { kind: 'add_reps', atKg: null, reason: 'Bodyweight exercise: progress reps, then move to a harder variation or add load' };
   }
   const loadOf = (s: SetInput) => loadToKg(s.loadValue!, s.loadUnit);
-  const minLoads = recent.map((h) => Math.min(...working(h.sets).map(loadOf)));
-  const latestLoad = minLoads[1]!;
+  // For assisted exercises more assistance = easier, so the easiest set is the one with the MOST
+  // assistance and "same or harder" means assistance did not go up.
+  const assisted = ctx.loadType === 'assisted_bodyweight';
+  const easiest = recent.map((h) => {
+    const loads = working(h.sets).map(loadOf);
+    return assisted ? Math.max(...loads) : Math.min(...loads);
+  });
+  const latestLoad = easiest[1]!;
   const topReached = recent.every((h) =>
     working(h.sets).every(
       (s) => s.reps! >= rx.repMax && (rx.targetRir === null || s.rir === null || s.rir >= rx.targetRir),
     ),
   );
-  const sameOrHigher = minLoads[1]! >= minLoads[0]! - 1e-9;
-  if (topReached && sameOrHigher) {
-    const assisted = ctx.loadType === 'assisted_bodyweight';
+  const sameOrHarder = assisted ? easiest[1]! <= easiest[0]! + 1e-9 : easiest[1]! >= easiest[0]! - 1e-9;
+  if (topReached && sameOrHarder) {
     const to = assisted ? Math.max(0, latestLoad - rx.incrementKg) : latestLoad + rx.incrementKg;
     return {
       kind: 'increase',

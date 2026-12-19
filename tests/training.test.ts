@@ -66,6 +66,13 @@ describe('progression suggestions', () => {
     const r = suggestProgression([ex('a', [12, 12], [1, 1], 20), ex('b', [12, 12], [1, 1], 20)], rx, { loadType: 'assisted_bodyweight', laterality: 'bilateral' });
     expect(r).toMatchObject({ kind: 'increase', toKg: 17.5 });
   });
+  it('assisted: less assistance last time still counts as same-or-harder (found in doc review)', () => {
+    const asst = { loadType: 'assisted_bodyweight' as const, laterality: 'bilateral' as const };
+    const r = suggestProgression([ex('a', [12, 12], [1, 1], 22.5), ex('b', [12, 12], [1, 1], 20)], rx, asst);
+    expect(r).toMatchObject({ kind: 'increase', fromKg: 20, toKg: 17.5 });
+    // more assistance last time is easier: do not suggest reducing further yet
+    expect(suggestProgression([ex('a', [12, 12], [1, 1], 20), ex('b', [12, 12], [1, 1], 25)], rx, asst).kind).toBe('add_reps');
+  });
 });
 
 describe('records and volume', () => {
