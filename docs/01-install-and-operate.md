@@ -70,7 +70,8 @@ Use Chrome's or Safari's responsive mode at 375 × 812 to see the phone layout.
 
 ## 3. Publish to GitHub Pages (free HTTPS hosting)
 
-Do this once. It needs a free GitHub account. The repository is **public**: anyone with the link can
+Do this once. It needs a free GitHub account. (Done on 2026-12-19: the app is live at
+https://caelybsides15.github.io/athletic-os/.) The repository is **public**: anyone with the link can
 read the *code* and load the app. **Your personal data is never uploaded**: it exists only on your
 phone.
 
@@ -85,14 +86,14 @@ phone.
    git push -u origin main
    ```
 
-3. Build and publish the `dist/` folder to a `gh-pages` branch:
+3. Test, build and publish the `dist/` folder to a `gh-pages` branch:
 
    ```bash
-   npm run build && npx gh-pages -d dist
+   npm run deploy
    ```
 
-   (`npx gh-pages` downloads a small publishing tool for this one run. It does not become a project
-   dependency.)
+   (`scripts/deploy.sh`: runs the tests, builds, and force-pushes only the built files to
+   `gh-pages`. No extra tools are installed.)
 
 4. On GitHub, open **Settings → Pages**, set **Source** to "Deploy from a branch", choose the
    `gh-pages` branch and the `/ (root)` folder, then Save.
@@ -144,7 +145,7 @@ FoodData Central API key**. The key is stored only on the phone.
 On the Mac, after changing code or pulling updates:
 
 ```bash
-npm ci && npm test && npm run build && npx gh-pages -d dist
+npm ci && npm run deploy
 ```
 
 On the phone, the next time the app opens online, a banner says **"A new version is ready."** Tap

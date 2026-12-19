@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "data:exercises": "node scripts/build-exercises.mjs"
+    "data:exercises": "node scripts/build-exercises.mjs",
+    "deploy": "sh scripts/deploy.sh"
   },
   "dependencies": {
     "dexie": "^4.4.7",
