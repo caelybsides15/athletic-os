@@ -206,6 +206,26 @@ export async function updateSet(id: string, patch: Partial<SetLog>) {
   await db().sets.update(id, { ...patch, updatedAt: Date.now() });
 }
 
+/**
+ * Toggle a set's done state, reading the row inside a transaction so a value typed a moment
+ * earlier (whose write is queued first) is seen. If reps are empty, repeat last time's reps;
+ * never invent a number. Returns false when there are no reps to record.
+ */
+export async function toggleSetDone(id: string, fallbackReps: number | null): Promise<boolean> {
+  return db().transaction('rw', db().sets, async () => {
+    const s = await db().sets.get(id);
+    if (!s) return false;
+    if (s.done) {
+      await db().sets.update(id, { done: false, updatedAt: Date.now() });
+      return true;
+    }
+    const reps = s.reps ?? fallbackReps;
+    if (reps === null) return false;
+    await db().sets.update(id, { done: true, reps, updatedAt: Date.now() });
+    return true;
+  });
+}
+
 export async function deleteSet(id: string): Promise<SetLog | undefined> {
   const s = await db().sets.get(id);
   await db().sets.delete(id);

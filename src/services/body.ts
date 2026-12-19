@@ -13,6 +13,8 @@ export async function saveCheckIn(c: Partial<CheckIn> & { date: string }): Promi
   if (c.sleepHours != null && !(c.sleepHours >= 0 && c.sleepHours <= 24)) throw new Error('Sleep must be 0–24 h');
   if (c.restingHr != null && !(c.restingHr >= 25 && c.restingHr <= 150)) throw new Error('Resting HR must be 25–150 bpm');
   if (c.hrvMs != null && !(c.hrvMs > 0 && c.hrvMs < 400)) throw new Error('HRV must be 1–399 ms');
+  // Read-modify-write inside one transaction: rapid taps on several items must not overwrite each other.
+  return db().transaction('rw', db().checkins, async () => {
   const cur = await db().checkins.get(c.date);
   const base: CheckIn = cur ?? {
     date: c.date, sleepHours: null, sleepQuality: null, energy: null, soreness: null, stress: null, motivation: null,
@@ -24,6 +26,7 @@ export async function saveCheckIn(c: Partial<CheckIn> & { date: string }): Promi
   const next: CheckIn = { ...base, ...c, sources, updatedAt: Date.now() };
   await db().checkins.put(next);
   return next;
+  });
 }
 
 export async function addMeasurement(m: { date: string; kind: MeasurementKind; enteredValue: number; enteredUnit: string; source?: ValueSource; notes?: string }): Promise<Measurement> {

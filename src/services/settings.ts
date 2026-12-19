@@ -34,6 +34,7 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
+  return db().transaction('rw', db().settings, async () => {
   const cur = await getSettings();
   const next = { ...cur, ...patch };
   if (next.targets.kcal < next.minKcalTarget) {
@@ -41,4 +42,5 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   }
   await db().settings.put({ key: 'settings', value: next });
   return next;
+  });
 }

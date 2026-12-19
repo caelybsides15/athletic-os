@@ -5,7 +5,7 @@ import { addDays, gramsTo, parseQuantity, round, todayISO, weekStart } from '../
 import { searchLocalFoods, type NewFood } from '../../services/food';
 import {
   analyzeRecipe, cookBatch, createRecipe, discardPortion, groceryList, inventory, portionNutrients, setCookedWeight,
-  setGroceryCheck, setPlanned, updateRecipe, type PortionSpec, type RecipeAnalysis, type RecipeInput,
+  adjustPlanned, setGroceryCheck, setPlanned, updateRecipe, type PortionSpec, type RecipeAnalysis, type RecipeInput,
 } from '../../services/prep';
 import { go } from '../App';
 import { FoodEditor, FoodSearch, QuantityPicker } from '../components/FoodForms';
@@ -82,9 +82,9 @@ function Plan({ week }: { week: string }) {
           return (
             <div key={r.id} className="item">
               <span className="grow"><b>{r.name}</b>{a && <div className="tiny muted"><MacroLine t={a.perServing} /> · {money(a.costPerServingCents)}{a.unpriced.length ? '+' : ''}</div>}</span>
-              <button className="small" onClick={() => act(() => setPlanned(week, r.id, Math.max(0, (e?.portions ?? 0) - 1)))}>−</button>
+              <button className="small" onClick={() => act(() => adjustPlanned(week, r.id, -1))}>−</button>
               <b style={{ width: 24, textAlign: 'center' }}>{e?.portions ?? 0}</b>
-              <button className="small" onClick={() => act(() => setPlanned(week, r.id, (e?.portions ?? 0) + 1))}>+</button>
+              <button className="small" onClick={() => act(() => adjustPlanned(week, r.id, 1))}>+</button>
             </div>
           );
         })}

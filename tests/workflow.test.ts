@@ -155,3 +155,23 @@ describe('backup and restore', () => {
     expect(await db().foods.count()).toBe(3);
   });
 });
+
+describe('rapid taps', () => {
+  it('concurrent plan changes never duplicate a plan entry', async () => {
+    const f = await food('Rice', { kcal: 365 });
+    const r = await createRecipe({ name: 'R', servings: 2, tags: [], steps: '', notes: '', ingredients: [{ foodId: f.id, grams: 100, note: '' }] });
+    await Promise.all([1, 2, 3, 4, 5].map((n) => setPlanned('2026-12-21', r.id, n)));
+    const entries = await db().mealPlan.where('weekStart').equals('2026-12-21').toArray();
+    expect(entries).toHaveLength(1);
+  });
+  it('five quick + taps plan five portions (found in browser testing: stale value gave 1)', async () => {
+    const { adjustPlanned } = await import('../src/services/prep');
+    const f = await food('Rice', { kcal: 365 });
+    const r = await createRecipe({ name: 'R', servings: 2, tags: [], steps: '', notes: '', ingredients: [{ foodId: f.id, grams: 100, note: '' }] });
+    await Promise.all([1, 2, 3, 4, 5].map(() => adjustPlanned('2026-12-21', r.id, 1)));
+    const entries = await db().mealPlan.where('weekStart').equals('2026-12-21').toArray();
+    expect(entries.map((e) => e.portions)).toEqual([5]);
+    await adjustPlanned('2026-12-21', r.id, -9);
+    expect(await db().mealPlan.where('weekStart').equals('2026-12-21').count()).toBe(0);
+  });
+});

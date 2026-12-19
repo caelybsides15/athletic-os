@@ -78,3 +78,22 @@ describe('workout persistence', () => {
     await expect(updateSet(st.id, { rir: 11 })).rejects.toThrow();
   });
 });
+
+describe('set completion', () => {
+  it('sees a value written just before (no stale read) and never invents reps', async () => {
+    const { toggleSetDone, addExerciseToSession } = await import('../src/services/training');
+    const a = await createExercise({ name: 'Curl' });
+    const s = await startSession({ date: '2026-12-11' });
+    const se = await addExerciseToSession(s.id, a.id);
+    const st = await addSet(se.id, { loadValue: 30, loadUnit: 'lb' });
+    expect(await toggleSetDone(st.id, null)).toBe(false); // no reps, no history → refused
+    // typing then tapping immediately: both issued without awaiting the first
+    const p1 = updateSet(st.id, { reps: 8 });
+    const p2 = toggleSetDone(st.id, null);
+    await p1;
+    expect(await p2).toBe(true);
+    expect(await db().sets.get(st.id)).toMatchObject({ reps: 8, done: true });
+    expect(await toggleSetDone(st.id, null)).toBe(true);
+    expect((await db().sets.get(st.id))!.done).toBe(false);
+  });
+});

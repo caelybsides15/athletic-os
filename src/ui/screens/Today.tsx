@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { db } from '../../db/schema';
 import { linearTrend, rollingMean } from '../../domain/analytics';
 import { kgTo, round, todayISO } from '../../domain/units';
@@ -12,6 +13,7 @@ import { defaultMeal } from './Eat';
 export function TodayScreen() {
   const act = useAction();
   const toast = useToast();
+  const lastTap = useRef(new Map<string, number>());
   const settings = useSettings();
   const today = todayISO();
   const logs = useLive(() => logsForDate(today), [today]) ?? [];
@@ -61,7 +63,13 @@ export function TodayScreen() {
               <div key={i.batch.id} className="item">
                 <span className="grow"><b>{i.batch.name}</b> <span className="muted small">×{i.available.length}</span><div><MacroLine t={i.perPortion} /></div></span>
                 <button className="primary" onClick={async () => {
-                  const log = await act(() => eatPortion({ portionId: i.available[0]!.id, date: today, meal: defaultMeal(), idempotencyKey: newKey() }));
+                  // A double tap means one portion: ignore taps on the same batch within 800 ms
+                  // (an error toast here would also hide the Undo toast of the first tap).
+                  const now = Date.now();
+                  if (now - (lastTap.current.get(i.batch.id) ?? 0) < 800) return;
+                  lastTap.current.set(i.batch.id, now);
+                  const p = i.available[0]!;
+                  const log = await act(() => eatPortion({ portionId: p.id, date: today, meal: defaultMeal(), idempotencyKey: newKey() }));
                   if (log) toast({ text: `Logged ${i.batch.name}`, undo: async () => { await deleteFoodLog(log.id); } });
                 }}>Eat</button>
               </div>

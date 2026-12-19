@@ -92,8 +92,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 // ---------- Number input that keeps partial text while typing ----------
 
 export function NumInput({
-  value, onChange, placeholder, step, className, inputMode = 'decimal', ariaLabel, autoFocus,
+  value, onChange, placeholder, step, className, inputMode = 'decimal', ariaLabel, autoFocus, onCommit,
 }: {
+  /** called on blur with the final value */
+  onCommit?: (v: number | null) => void;
   value: number | null;
   onChange: (v: number | null) => void;
   placeholder?: string;
@@ -123,6 +125,7 @@ export function NumInput({
       aria-label={ariaLabel}
       autoFocus={autoFocus}
       onFocus={(e) => e.currentTarget.select()}
+      onBlur={() => onCommit?.(last.current)}
       onChange={(e) => {
         const t = e.target.value.replace(',', '.');
         setText(t);

@@ -8,7 +8,7 @@ import {
 import { fmtLoad, kgTo, loadToKg, round, todayISO, type LoadUnit } from '../../domain/units';
 import {
   activeProgram, addExerciseToSession, addSet, createExercise, deleteSession, deleteSet, finishSession, lastPerformance,
-  openSession, removeSessionExercise, restoreSet, saveActivity, saveProgram, startSession, swapExercise, toSetInput,
+  openSession, removeSessionExercise, restoreSet, toggleSetDone, saveActivity, saveProgram, startSession, swapExercise, toSetInput,
   updateExercise, updateSet, type FinishResult,
 } from '../../services/training';
 import { go } from '../App';
@@ -135,7 +135,7 @@ function ActivitySheet({ initial, onClose }: { initial: Partial<Activity>; onClo
       </div>
       <div className="field">
         <label>Session RPE (0 rest – 10 maximal), rated ~30 min after</label>
-        <div className="dots">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => <button key={r} className={a.rpe === r ? 'on' : ''} onClick={() => setA({ ...a, rpe: r })}>{r}</button>)}</div>
+        <div className="dots ten">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => <button key={r} className={a.rpe === r ? 'on' : ''} onClick={() => setA({ ...a, rpe: r })}>{r}</button>)}</div>
       </div>
       {a.type === 'run' && <div className="field"><label>Distance (mi)</label><NumInput value={miles} onChange={setMiles} /></div>}
       {(a.type === 'wrestling' || a.type === 'bjj') && <div className="field"><label>Live rounds (optional)</label><NumInput value={a.rounds ?? null} onChange={(v) => setA({ ...a, rounds: v })} inputMode="numeric" /></div>}
@@ -346,15 +346,17 @@ function ExerciseBlock({ se, sets, onSwap }: { se: SessionExercise; sets: SetLog
                 const order: SetLog['kind'][] = ['working', 'warmup', 'drop', 'failure'];
                 await updateSet(s.id, { kind: order[(order.indexOf(s.kind) + 1) % order.length] });
               }} role="button" aria-label="Change set type">{s.kind === 'warmup' ? 'W' : s.kind === 'drop' ? 'D' : s.kind === 'failure' ? 'F' : i + 1 - sets.slice(0, i).filter((x) => x.kind === 'warmup').length}</td>
-              {lt !== 'bodyweight' && <td><NumInput ariaLabel="Load" value={s.loadValue} onChange={(v) => act(() => updateSet(s.id, { loadValue: v }))} /></td>}
-              <td><NumInput ariaLabel="Reps" inputMode="numeric" value={s.reps} placeholder={last[i]?.reps != null ? String(last[i]!.reps) : se.repMax != null ? String(se.repMax) : ''} onChange={(v) => act(() => updateSet(s.id, { reps: v }))} /></td>
-              <td><NumInput ariaLabel="Reps in reserve" inputMode="numeric" value={s.rir} placeholder={se.targetRir != null ? String(se.targetRir) : '–'} onChange={(v) => act(() => updateSet(s.id, { rir: v }))} /></td>
+              {lt !== 'bodyweight' && <td><NumInput ariaLabel="Load" value={s.loadValue} onChange={(v) => act(() => updateSet(s.id, { loadValue: v }))} onCommit={(v) => act(async () => {
+                // on leaving the field, carry the load down to later sets that are still empty (straight sets)
+                for (const later of sets.slice(i + 1)) if (!later.done && later.loadValue === null && v !== null) await updateSet(later.id, { loadValue: v, loadUnit: s.loadUnit });
+              })} /></td>}
+              <td><NumInput ariaLabel="Reps" inputMode="numeric" value={s.reps} placeholder={last[i]?.reps != null ? String(last[i]!.reps) : se.repMin != null ? `${se.repMin}-${se.repMax}` : ''} onChange={(v) => act(() => updateSet(s.id, { reps: v }))} /></td>
+              <td><NumInput ariaLabel="Reps in reserve" inputMode="numeric" value={s.rir} placeholder="–" onChange={(v) => act(() => updateSet(s.id, { rir: v }))} /></td>
               {se.laterality === 'unilateral' && <td><button className="small" style={{ minWidth: 40 }} onClick={() => updateSet(s.id, { side: s.side === null ? 'L' : s.side === 'L' ? 'R' : null })}>{s.side ?? '–'}</button></td>}
               <td>
                 <button className={`check ${s.done ? 'on' : ''}`} aria-label={s.done ? 'Mark not done' : 'Mark done'} onClick={async () => {
-                  const reps = s.reps ?? (last[i]?.reps ?? se.repMax ?? null);
-                  if (!s.done && reps === null) { toast({ text: 'Enter reps first', error: true }); return; }
-                  await act(() => updateSet(s.id, { done: !s.done, reps }));
+                  const ok = await act(() => toggleSetDone(s.id, last[i]?.reps ?? null));
+                  if (ok === false) toast({ text: 'Enter reps first', error: true });
                 }}>✓</button>
               </td>
             </tr>
@@ -368,7 +370,7 @@ function ExerciseBlock({ se, sets, onSwap }: { se: SessionExercise; sets: SetLog
           if (s) toast({ text: 'Set removed', undo: () => restoreSet(s) });
         }}>− Set</button>}
       </div>
-      <p className="tiny muted">Tap the set number for warm-up (W) / drop (D) / failure (F). RIR = reps you could still have done.</p>
+      {se.order === 0 && <p className="tiny muted">Tap the set number for warm-up (W) / drop (D) / failure (F). RIR = reps you could still have done. ✓ with empty reps repeats last time's reps.</p>}
     </div>
   );
 }
@@ -381,7 +383,7 @@ function FinishSheet({ sessionId, initialRpe, initialNotes, onClose, onDone }: {
     <Sheet title="Finish session" onClose={onClose}>
       <div className="field">
         <label>How hard was the whole session? (RPE 1–10)</label>
-        <div className="dots">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => <button key={r} className={rpe === r ? 'on' : ''} onClick={() => setRpe(r)}>{r}</button>)}</div>
+        <div className="dots ten">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => <button key={r} className={rpe === r ? 'on' : ''} onClick={() => setRpe(r)}>{r}</button>)}</div>
       </div>
       <div className="field"><label>Notes</label><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       <button className="primary block" onClick={async () => {

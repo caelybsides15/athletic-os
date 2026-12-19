@@ -109,6 +109,8 @@ export async function analyzeRecipe(versionId: string, scale = 1): Promise<Recip
 
 export async function setPlanned(weekStart: string, recipeId: string, portions: number): Promise<MealPlanEntry | null> {
   if (!(Number.isInteger(portions) && portions >= 0 && portions <= 100)) throw new Error('Portions must be 0–100');
+  // one transaction so rapid +/− taps cannot create duplicate plan entries
+  return db().transaction('rw', db().mealPlan, async () => {
   const existing = (await db().mealPlan.where('weekStart').equals(weekStart).toArray()).find((e) => e.recipeId === recipeId && e.batchId === null);
   if (portions === 0) {
     if (existing) await db().mealPlan.delete(existing.id);
@@ -121,6 +123,21 @@ export async function setPlanned(weekStart: string, recipeId: string, portions: 
   const e: MealPlanEntry = { id: uuidv7(), weekStart, recipeId, portions, batchId: null, ...stamp() };
   await db().mealPlan.add(e);
   return e;
+  });
+}
+
+/**
+ * Change planned portions by a delta, reading the current value inside the transaction.
+ * Used by +/− buttons: an absolute value computed from the last render would be stale
+ * when taps arrive faster than the screen re-renders.
+ */
+export async function adjustPlanned(weekStart: string, recipeId: string, delta: number): Promise<number> {
+  return db().transaction('rw', db().mealPlan, async () => {
+    const existing = (await db().mealPlan.where('weekStart').equals(weekStart).toArray()).find((e) => e.recipeId === recipeId && e.batchId === null);
+    const next = Math.min(100, Math.max(0, (existing?.portions ?? 0) + delta));
+    await setPlanned(weekStart, recipeId, next);
+    return next;
+  });
 }
 
 export interface GroceryLine {
@@ -179,8 +196,10 @@ export async function groceryList(weekStart: string): Promise<{ lines: GroceryLi
 
 export async function setGroceryCheck(weekStart: string, foodId: string, patch: { checked?: boolean; overrideGrams?: number | null }) {
   const id = `${weekStart}|${foodId}`;
+  await db().transaction('rw', db().groceryChecks, async () => {
   const cur = await db().groceryChecks.get(id);
   await db().groceryChecks.put({ id, weekStart, foodId, checked: patch.checked ?? cur?.checked ?? false, overrideGrams: patch.overrideGrams !== undefined ? patch.overrideGrams : (cur?.overrideGrams ?? null) });
+  });
 }
 
 // ---------- Batches & portions ----------

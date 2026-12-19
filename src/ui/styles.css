@@ -75,7 +75,7 @@ label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4
 .tabbar button .ico { font-size: 1.3rem; line-height: 1; }
 .tabbar button.on { color: var(--accent); }
 .seg { display: flex; background: var(--panel2); border-radius: 10px; padding: 3px; gap: 3px; margin-bottom: 10px; }
-.seg button { flex: 1; min-height: 36px; border: 0; background: transparent; color: var(--muted); }
+.seg button { flex: 1; min-height: 36px; white-space: nowrap; padding: 0 6px; border: 0; background: transparent; color: var(--muted); }
 .seg button.on { background: var(--bg); color: var(--text); }
 .bar { height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
 .bar > div { height: 100%; border-radius: 4px; }
@@ -116,3 +116,6 @@ label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4
 .empty { text-align: center; color: var(--muted); padding: 18px 8px; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 a { color: var(--accent); }
+/* 10-point scales wrap to two rows of 5 so each target stays ≥44 px wide on a phone */
+.dots.ten { flex-wrap: wrap; }
+.dots.ten button { flex: 0 0 calc(20% - 5px); }
