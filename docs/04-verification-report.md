@@ -1,6 +1,6 @@
 # Verification report
 
-Date: 2026-12-19. Build: commit after `5d15151` (see `git log`). Environment: MacBook (Apple
+Date: 2026-12-19. Build: commit `d653d8b` (code identical to the report commit). Environment: MacBook (Apple
 silicon), macOS, Node 24.20, Chromium-based in-app browser.
 
 **Not tested on an iPhone.** Everything below was run on the Mac. Section 5 lists what only a real
